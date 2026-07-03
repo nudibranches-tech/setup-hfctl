@@ -45,26 +45,10 @@ Omit `service-account` to install the CLI without logging in, then authenticate 
 | Input | Required | Default | Description |
 |---|---|---|---|
 | `console-url` | yes | — | Base URL of your Hyperfluid console, e.g. `https://console.acme.hyperfluid.io`. |
-| `version` | no | `console` | hfctl is **version-matched to your console**, so `console` installs whatever the console serves. Pin an explicit version (`1.99.4` or `v1.99.4`) to *assert* the console serves it — the action fails on mismatch instead of installing a different version. |
 | `service-account` | no | `""` | Service-account credentials JSON (pass a secret). When set, runs `hfctl auth login --service-account`, which also configures `org` and `api_url` from the file. |
 
-### About `version`
-
-The Hyperfluid console serves a single hfctl build — the one matched to its own API — from
-`<console>/downloads/`, and reports it at `<console>/api/v1/cli/version`. There is no
-version menu: the correct CLI version *is* the console's version. The `version` input therefore
-selects between:
-
-- `console` (default) — install the console's build. This is what you almost always want.
-- a pinned version — a **drift guard**: the job fails if the console's version drifts from what
-  your pipeline expects, rather than silently installing a mismatched CLI.
-
-```yaml
-- uses: nudibranches-tech/setup-hfctl@v1
-  with:
-    console-url: https://console.acme.hyperfluid.io
-    version: "1.99.4"   # fail unless the console serves exactly 1.99.4
-```
+The console serves a single hfctl build — the one matched to its own API — so there is no version
+to choose: the action installs whatever your console serves.
 
 ## Outputs
 

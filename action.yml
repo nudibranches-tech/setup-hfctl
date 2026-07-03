@@ -9,14 +9,6 @@ inputs:
   console-url:
     description: "Base URL of your Hyperfluid console, e.g. https://console.acme.hyperfluid.io"
     required: true
-  version:
-    description: >
-      hfctl version to install. hfctl is version-matched to your console, so the default
-      "console" installs whatever the console serves. Pin an explicit version (e.g. "1.99.4"
-      or "v1.99.4") to ASSERT the console serves it — the action fails on mismatch rather
-      than installing a different version. A leading "v" is optional.
-    required: false
-    default: "console"
   service-account:
     description: >
       Service-account credentials JSON (pass a repository/organization secret). When set, the
@@ -41,27 +33,10 @@ runs:
       shell: bash
       env:
         CONSOLE_URL: ${{ inputs.console-url }}
-        WANT_VERSION: ${{ inputs.version }}
       run: |
         set -euo pipefail
 
         base="${CONSOLE_URL%/}"
-
-        # A pinned version asserts the console serves it, rather than selecting a build.
-        if [ "$WANT_VERSION" != "console" ]; then
-          want="${WANT_VERSION#v}"
-          served="$(curl -fsSL "${base}/api/v1/cli/version" \
-            | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
-          if [ -z "$served" ]; then
-            echo "::error::could not read hfctl version from ${base}/api/v1/cli/version"
-            exit 1
-          fi
-          if [ "${served#v}" != "$want" ]; then
-            echo "::error::console at ${base} serves hfctl ${served}, but version '${WANT_VERSION}' was requested. hfctl is version-matched to the console — either drop the pin (version: console) or upgrade the console."
-            exit 1
-          fi
-          echo "Console serves hfctl ${served} (matches requested ${WANT_VERSION})."
-        fi
 
         # Detect runner OS / arch (bash is present on ubuntu, macos, and windows runners).
         case "$(uname -s)" in

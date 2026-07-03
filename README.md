@@ -32,12 +32,8 @@ Omit `service-account` to install the CLI without logging in, then authenticate 
 
 ```yaml
 - uses: nudibranches-tech/setup-hfctl@v1
-  with:
-    console-url: https://console.acme.hyperfluid.io
 
-- run: |
-    hfctl config set api_url https://console.acme.hyperfluid.io
-    hfctl auth login --service-account creds.json
+- run: hfctl auth login --service-account creds.json
 ```
 
 ## Inputs

@@ -44,7 +44,8 @@ Omit `service-account` to install the CLI without logging in, then authenticate 
 | `service-account` | no | `""` | Service-account credentials JSON (pass a secret). When set, runs `hfctl auth login --service-account`, which also configures `org` and `api_url` from the file. |
 
 The console serves a single hfctl build — the one matched to its own API — so there is no version
-to choose: the action installs whatever your console serves.
+to choose: the action installs whatever your console serves. It also runs
+`hfctl config set api_url <console-url>`, so subsequent commands target that same console.
 
 ## Outputs
 

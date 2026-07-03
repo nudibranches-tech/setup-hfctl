@@ -81,6 +81,9 @@ runs:
         # Put hfctl on PATH for every subsequent step in the job.
         echo "$dest" >> "$GITHUB_PATH"
 
+        # Point the CLI at the same console it was downloaded from.
+        "${dest}/hfctl${ext}" config set api_url "$base"
+
         version="$("${dest}/hfctl${ext}" --version | awk '{print $2}')"
         echo "Installed hfctl ${version} to ${dest}"
         {
@@ -93,10 +96,11 @@ runs:
       shell: bash
       env:
         SA_JSON: ${{ inputs.service-account }}
+        CONSOLE_URL: ${{ inputs.console-url }}
       run: |
         set -euo pipefail
         f="$(mktemp)"
         printf '%s' "$SA_JSON" > "$f"
-        # `--service-account` also configures org + api_url from the file (newer console builds).
-        hfctl auth login --service-account "$f"
+        # --url keeps api_url pinned to console-url (login would otherwise reset it from the file).
+        hfctl auth login --service-account "$f" --url "${CONSOLE_URL%/}"
         rm -f "$f"

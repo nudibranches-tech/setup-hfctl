@@ -1,0 +1,126 @@
+name: "Setup hfctl"
+description: "Install the Hyperfluid CLI (hfctl), pinned to your console's version, and optionally authenticate."
+author: "Nudibranches"
+branding:
+  icon: "terminal"
+  color: "purple"
+
+inputs:
+  console-url:
+    description: "Base URL of your Hyperfluid console, e.g. https://console.acme.hyperfluid.io"
+    required: true
+  version:
+    description: >
+      hfctl version to install. hfctl is version-matched to your console, so the default
+      "console" installs whatever the console serves. Pin an explicit version (e.g. "1.99.4"
+      or "v1.99.4") to ASSERT the console serves it — the action fails on mismatch rather
+      than installing a different version. A leading "v" is optional.
+    required: false
+    default: "console"
+  service-account:
+    description: >
+      Service-account credentials JSON (pass a repository/organization secret). When set, the
+      action runs `hfctl auth login --service-account`, which also configures org + api_url
+      from the file. Leave empty to install only and authenticate in a later step.
+    required: false
+    default: ""
+
+outputs:
+  version:
+    description: "The hfctl version that was installed."
+    value: ${{ steps.install.outputs.version }}
+  bin-dir:
+    description: "Directory the hfctl binary was installed into (already added to PATH)."
+    value: ${{ steps.install.outputs.bin-dir }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install hfctl
+      id: install
+      shell: bash
+      env:
+        CONSOLE_URL: ${{ inputs.console-url }}
+        WANT_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+
+        base="${CONSOLE_URL%/}"
+
+        # A pinned version asserts the console serves it, rather than selecting a build.
+        if [ "$WANT_VERSION" != "console" ]; then
+          want="${WANT_VERSION#v}"
+          served="$(curl -fsSL "${base}/api/v1/cli/version" \
+            | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+          if [ -z "$served" ]; then
+            echo "::error::could not read hfctl version from ${base}/api/v1/cli/version"
+            exit 1
+          fi
+          if [ "${served#v}" != "$want" ]; then
+            echo "::error::console at ${base} serves hfctl ${served}, but version '${WANT_VERSION}' was requested. hfctl is version-matched to the console — either drop the pin (version: console) or upgrade the console."
+            exit 1
+          fi
+          echo "Console serves hfctl ${served} (matches requested ${WANT_VERSION})."
+        fi
+
+        # Detect runner OS / arch (bash is present on ubuntu, macos, and windows runners).
+        case "$(uname -s)" in
+          Linux)  os=linux ;;
+          Darwin) os=darwin ;;
+          MINGW*|MSYS*|CYGWIN*) os=windows ;;
+          *) echo "::error::unsupported OS $(uname -s)"; exit 1 ;;
+        esac
+        case "$(uname -m)" in
+          x86_64|amd64)  arch=x86_64 ;;
+          arm64|aarch64) arch=aarch64 ;;
+          *) echo "::error::unsupported architecture $(uname -m)"; exit 1 ;;
+        esac
+
+        ext=""; [ "$os" = windows ] && ext=".exe"
+        artifact="hfctl-${os}-${arch}${ext}"
+        dl="${base}/downloads"
+
+        echo "Installing ${artifact} from ${dl} ..."
+        tmp="$(mktemp -d)"
+        curl -fsSL "${dl}/${artifact}"        -o "${tmp}/hfctl${ext}"
+        curl -fsSL "${dl}/${artifact}.sha256" -o "${tmp}/sum"
+
+        # Verify checksum (macOS ships `shasum`, Linux/Windows-bash ship `sha256sum`).
+        expected="$(awk '{print $1}' "${tmp}/sum")"
+        if command -v sha256sum >/dev/null 2>&1; then
+          actual="$(sha256sum "${tmp}/hfctl${ext}" | awk '{print $1}')"
+        else
+          actual="$(shasum -a 256 "${tmp}/hfctl${ext}" | awk '{print $1}')"
+        fi
+        if [ "$expected" != "$actual" ]; then
+          echo "::error::checksum mismatch for ${artifact} (expected ${expected}, got ${actual})"
+          exit 1
+        fi
+
+        dest="${HOME}/.hfctl/bin"
+        mkdir -p "$dest"
+        install -m 755 "${tmp}/hfctl${ext}" "${dest}/hfctl${ext}"
+        rm -rf "$tmp"
+
+        # Put hfctl on PATH for every subsequent step in the job.
+        echo "$dest" >> "$GITHUB_PATH"
+
+        version="$("${dest}/hfctl${ext}" --version | awk '{print $2}')"
+        echo "Installed hfctl ${version} to ${dest}"
+        {
+          echo "version=${version}"
+          echo "bin-dir=${dest}"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Authenticate (service account)
+      if: inputs.service-account != ''
+      shell: bash
+      env:
+        SA_JSON: ${{ inputs.service-account }}
+      run: |
+        set -euo pipefail
+        f="$(mktemp)"
+        printf '%s' "$SA_JSON" > "$f"
+        # `--service-account` also configures org + api_url from the file (newer console builds).
+        hfctl auth login --service-account "$f"
+        rm -f "$f"

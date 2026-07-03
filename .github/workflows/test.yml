@@ -1,0 +1,32 @@
+name: test
+
+# Runs the action on every runner OS; needs a repo variable TEST_CONSOLE_URL pointing at a reachable console.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  install:
+    if: ${{ vars.TEST_CONSOLE_URL != '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run the action (install only)
+        id: setup
+        uses: ./
+        with:
+          console-url: ${{ vars.TEST_CONSOLE_URL }}
+
+      - name: hfctl is on PATH and runs
+        shell: bash
+        run: |
+          set -euo pipefail
+          hfctl --version
+          echo "action reported version: ${{ steps.setup.outputs.version }}"

@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: nudibranches-tech/setup-hfctl@v1
         with:
-          console-url: https://console.acme.hyperfluid.io
+          # console-url defaults to https://console.hyperfluid.cloud; set it for a self-hosted console.
           service-account: ${{ secrets.HYPERFLUID_SERVICE_ACCOUNT }}
 
       - name: Roll out the new image
@@ -44,7 +44,7 @@ Omit `service-account` to install the CLI without logging in, then authenticate 
 
 | Input | Required | Default | Description |
 |---|---|---|---|
-| `console-url` | yes | — | Base URL of your Hyperfluid console, e.g. `https://console.acme.hyperfluid.io`. |
+| `console-url` | no | `https://console.hyperfluid.cloud` | Base URL of your Hyperfluid console. Override for a self-hosted console. |
 | `service-account` | no | `""` | Service-account credentials JSON (pass a secret). When set, runs `hfctl auth login --service-account`, which also configures `org` and `api_url` from the file. |
 
 The console serves a single hfctl build — the one matched to its own API — so there is no version

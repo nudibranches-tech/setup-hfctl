@@ -7,8 +7,9 @@ branding:
 
 inputs:
   console-url:
-    description: "Base URL of your Hyperfluid console, e.g. https://console.acme.hyperfluid.io"
-    required: true
+    description: "Base URL of your Hyperfluid console. Defaults to the public console; override for a self-hosted one."
+    required: false
+    default: "https://console.hyperfluid.cloud"
   service-account:
     description: >
       Service-account credentials JSON (pass a repository/organization secret). When set, the

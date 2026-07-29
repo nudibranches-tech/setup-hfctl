@@ -39,6 +39,7 @@ runs:
 
         base="${CONSOLE_URL%/}"
 
+        # Detect runner OS / arch (bash is present on ubuntu, macos, and windows runners).
         case "$(uname -s)" in
           Linux)  os=linux ;;
           Darwin) os=darwin ;;
@@ -60,8 +61,11 @@ runs:
         curl -fsSL "${dl}/${artifact}"        -o "${tmp}/hfctl${ext}"
         curl -fsSL "${dl}/${artifact}.sha256" -o "${tmp}/sum"
 
+        # Verify checksum (macOS ships `shasum`, Linux/Windows-bash ship `sha256sum`).
         expected="$(awk '{print $1}' "${tmp}/sum")"
 
+        # The console answers unknown /downloads paths with its web app (HTTP 200, text/html),
+        # so `curl -f` cannot tell a build it does not publish from one it does. A digest can.
         if ! printf '%s' "$expected" | grep -Eiq '^[0-9a-f]{64}$'; then
           echo "::error::${base} does not publish ${artifact} (no SHA-256 digest at ${dl}/${artifact}.sha256)"
           exit 1
@@ -81,14 +85,19 @@ runs:
         install -m 755 "${tmp}/hfctl${ext}" "${dest}/hfctl${ext}"
         rm -rf "$tmp"
 
+        # GITHUB_PATH is read verbatim by every shell in the job, not just bash, so Windows
+        # needs a native path here — `/c/Users/...` means nothing to PowerShell or cmd.
         if [ "$os" = windows ]; then
           bin_dir="$(cygpath -w "$dest")"
         else
           bin_dir="$dest"
         fi
 
+        # Put hfctl on PATH for every subsequent step in the job.
         echo "$bin_dir" >> "$GITHUB_PATH"
 
+        # Point the CLI at the same console it was downloaded from. Its confirmation echoes
+        # the URL back, which is not worth putting in a log the console may be internal to.
         "${dest}/hfctl${ext}" config set api_url "$base" > /dev/null
 
         version="$("${dest}/hfctl${ext}" --version | awk '{print $2}')"
@@ -108,5 +117,8 @@ runs:
         set -euo pipefail
         f="$(mktemp)"
         printf '%s' "$SA_JSON" > "$f"
+        # --url keeps api_url pinned to console-url (login would otherwise reset it from the file).
+        # --force overwrites the stored profile without asking, which a runner whose $HOME
+        # survives between jobs (any self-hosted one) would otherwise stall on.
         hfctl auth login --service-account "$f" --url "${CONSOLE_URL%/}" --force
         rm -f "$f"

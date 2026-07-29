@@ -7,7 +7,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  # Installs from the default public console — the path every consumer takes.
   install:
     strategy:
       fail-fast: false
@@ -30,15 +29,11 @@ jobs:
           [ -n "${{ steps.setup.outputs.bin-dir }}" ]
           echo "reported ${{ steps.setup.outputs.version }} in ${{ steps.setup.outputs.bin-dir }}"
 
-      # bash resolves msys-style paths on Windows; PowerShell and cmd do not, so a
-      # bash-only check would pass while PowerShell consumers found nothing on PATH.
       - name: hfctl is on PATH outside bash
         if: runner.os == 'Windows'
         shell: pwsh
         run: hfctl --version
 
-  # Exercises the login step, which the install-only jobs never reach. Fails loudly
-  # until HYPERFLUID_SERVICE_ACCOUNT exists, rather than skipping and reporting green.
   authenticate:
     runs-on: self-hosted
     steps:
@@ -47,10 +42,6 @@ jobs:
       - name: Run the action (install and authenticate)
         uses: ./
         with:
-          # A secret, not a variable: this console is internal, and only a registered
-          # secret gets masked where the runner would otherwise print the URL. Store it
-          # without a trailing slash — the action strips one, and the stripped form is a
-          # different string that masking would no longer match.
           console-url: ${{ secrets.TEST_CONSOLE_URL }}
           service-account: ${{ secrets.HYPERFLUID_SERVICE_ACCOUNT }}
 
@@ -58,9 +49,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Kept out of the log: the payload reports the console URL, the org, and the
-          # service-account name. `auth status` also exits 0 when nothing is configured,
-          # so the session has to be asserted from the payload rather than the exit code.
           status="$(hfctl auth status -o json)"
           if printf '%s' "$status" | grep -Eq '"auth"[[:space:]]*:[[:space:]]*"none"'; then
             echo "::error::hfctl reports no session after the action authenticated"
@@ -68,8 +56,6 @@ jobs:
           fi
           echo "hfctl reports an authenticated session"
 
-      # This runner keeps $HOME between jobs, so the second login lands on a profile
-      # that already exists. Timeboxed because the failure mode is a wait for input.
       - name: Authenticating again does not stop to ask
         uses: ./
         timeout-minutes: 5

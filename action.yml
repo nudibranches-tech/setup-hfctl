@@ -96,8 +96,9 @@ runs:
         # Put hfctl on PATH for every subsequent step in the job.
         echo "$bin_dir" >> "$GITHUB_PATH"
 
-        # Point the CLI at the same console it was downloaded from.
-        "${dest}/hfctl${ext}" config set api_url "$base"
+        # Point the CLI at the same console it was downloaded from. Its confirmation echoes
+        # the URL back, which is not worth putting in a log the console may be internal to.
+        "${dest}/hfctl${ext}" config set api_url "$base" > /dev/null
 
         version="$("${dest}/hfctl${ext}" --version | awk '{print $2}')"
         echo "Installed hfctl ${version} to ${bin_dir}"

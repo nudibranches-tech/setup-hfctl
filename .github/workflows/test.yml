@@ -47,11 +47,26 @@ jobs:
       - name: Run the action (install and authenticate)
         uses: ./
         with:
+          # A secret, not a variable: this console is internal, and only a registered
+          # secret gets masked where the runner would otherwise print the URL. Store it
+          # without a trailing slash — the action strips one, and the stripped form is a
+          # different string that masking would no longer match.
+          console-url: ${{ secrets.TEST_CONSOLE_URL }}
           service-account: ${{ secrets.HYPERFLUID_SERVICE_ACCOUNT }}
 
       - name: hfctl is authenticated
         shell: bash
-        run: hfctl auth status -o json
+        run: |
+          set -euo pipefail
+          # Kept out of the log: the payload reports the console URL, the org, and the
+          # service-account name. `auth status` also exits 0 when nothing is configured,
+          # so the session has to be asserted from the payload rather than the exit code.
+          status="$(hfctl auth status -o json)"
+          if printf '%s' "$status" | grep -Eq '"auth"[[:space:]]*:[[:space:]]*"none"'; then
+            echo "::error::hfctl reports no session after the action authenticated"
+            exit 1
+          fi
+          echo "hfctl reports an authenticated session"
 
       # This runner keeps $HOME between jobs, so the second login lands on a profile
       # that already exists. Timeboxed because the failure mode is a wait for input.
@@ -59,6 +74,7 @@ jobs:
         uses: ./
         timeout-minutes: 5
         with:
+          console-url: ${{ secrets.TEST_CONSOLE_URL }}
           service-account: ${{ secrets.HYPERFLUID_SERVICE_ACCOUNT }}
 
       - name: Drop the credentials from the runner

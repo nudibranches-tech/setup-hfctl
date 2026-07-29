@@ -17,6 +17,13 @@ inputs:
       from the file. Leave empty to install only and authenticate in a later step.
     required: false
     default: ""
+  force-login:
+    description: >
+      Pass `--force` to `hfctl auth login`, overwriting a credential profile the runner
+      already holds instead of stopping to confirm. Leave enabled on any runner whose $HOME
+      survives between jobs; set to false to make a pre-existing profile a hard failure.
+    required: false
+    default: "true"
 
 outputs:
   version:
@@ -113,12 +120,25 @@ runs:
       env:
         SA_JSON: ${{ inputs.service-account }}
         CONSOLE_URL: ${{ inputs.console-url }}
+        FORCE_LOGIN: ${{ inputs.force-login }}
       run: |
         set -euo pipefail
+
+        # A typo here would silently drop --force and leave the login waiting for input.
+        case "$FORCE_LOGIN" in
+          true|false) ;;
+          *) echo "::error::force-login must be true or false (got '${FORCE_LOGIN}')"; exit 1 ;;
+        esac
+
         f="$(mktemp)"
         printf '%s' "$SA_JSON" > "$f"
+
         # --url keeps api_url pinned to console-url (login would otherwise reset it from the file).
-        # --force overwrites the stored profile without asking, which a runner whose $HOME
-        # survives between jobs (any self-hosted one) would otherwise stall on.
-        hfctl auth login --service-account "$f" --url "${CONSOLE_URL%/}" --force
+        # Spelled out twice rather than assembled from an optional-argument array, which is
+        # fragile under `set -u` on the bash 3.2 that macOS runners still ship.
+        if [ "$FORCE_LOGIN" = true ]; then
+          hfctl auth login --service-account "$f" --url "${CONSOLE_URL%/}" --force
+        else
+          hfctl auth login --service-account "$f" --url "${CONSOLE_URL%/}"
+        fi
         rm -f "$f"

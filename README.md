@@ -38,10 +38,11 @@ Omit `service-account` to install the CLI without logging in, then authenticate 
 
 ## Inputs
 
-| Input | Required | Default | Description |
-|---|---|---|---|
-| `console-url` | no | `https://console.hyperfluid.cloud` | Base URL of your Hyperfluid console. Override for a self-hosted console. |
-| `service-account` | no | `""` | Service-account credentials JSON (pass a secret). When set, runs `hfctl auth login --service-account`, which also configures `org` and `api_url` from the file. |
+| Input             | Required | Default                            | Description                                                                                                                                                                                                                        |
+| ----------------- | -------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `console-url`     | no       | `https://console.hyperfluid.cloud` | Base URL of your Hyperfluid console. Override for a self-hosted console.                                                                                                                                                           |
+| `service-account` | no       | `""`                               | Service-account credentials JSON (pass a secret). When set, runs `hfctl auth login --service-account`, which also configures `org` and `api_url` from the file.                                                                    |
+| `force-login`     | no       | `"true"`                           | Pass `--force` to the login, overwriting a credential profile the runner already holds. Set to `false` to fail instead of overwriting — only safe on runners with a fresh `$HOME` per job, since otherwise the login stops to ask. |
 
 The console serves a single hfctl build — the one matched to its own API — so there is no version
 to choose: the action installs whatever your console serves. It also runs
@@ -49,9 +50,9 @@ to choose: the action installs whatever your console serves. It also runs
 
 ## Outputs
 
-| Output | Description |
-|---|---|
-| `version` | The `hfctl` version that was installed. |
+| Output    | Description                                                  |
+| --------- | ------------------------------------------------------------ |
+| `version` | The `hfctl` version that was installed.                      |
 | `bin-dir` | Directory the binary was installed into (already on `PATH`). |
 
 ## Authentication

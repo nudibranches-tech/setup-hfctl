@@ -1,6 +1,5 @@
 name: test
 
-# Runs the action on Linux (self-hosted) and macOS; needs a repo variable TEST_CONSOLE_URL pointing at a reachable console.
 on:
   push:
     branches: [main]
@@ -9,11 +8,10 @@ on:
 
 jobs:
   install:
-    if: ${{ vars.TEST_CONSOLE_URL != '' }}
     strategy:
       fail-fast: false
       matrix:
-        runner: [self-hosted, macos-latest]
+        runner: [self-hosted, macos-latest, windows-latest, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
@@ -21,12 +19,51 @@ jobs:
       - name: Run the action (install only)
         id: setup
         uses: ./
-        with:
-          console-url: ${{ vars.TEST_CONSOLE_URL }}
 
       - name: hfctl is on PATH and runs
         shell: bash
         run: |
           set -euo pipefail
           hfctl --version
-          echo "action reported version: ${{ steps.setup.outputs.version }}"
+          [ -n "${{ steps.setup.outputs.version }}" ]
+          [ -n "${{ steps.setup.outputs.bin-dir }}" ]
+          echo "reported ${{ steps.setup.outputs.version }} in ${{ steps.setup.outputs.bin-dir }}"
+
+      - name: hfctl is on PATH outside bash
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: hfctl --version
+
+  authenticate:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run the action (install and authenticate)
+        uses: ./
+        with:
+          console-url: ${{ secrets.TEST_CONSOLE_URL }}
+          service-account: ${{ secrets.HYPERFLUID_SERVICE_ACCOUNT }}
+
+      - name: hfctl is authenticated
+        shell: bash
+        run: |
+          set -euo pipefail
+          status="$(hfctl auth status -o json)"
+          if printf '%s' "$status" | grep -Eq '"auth"[[:space:]]*:[[:space:]]*"none"'; then
+            echo "::error::hfctl reports no session after the action authenticated"
+            exit 1
+          fi
+          echo "hfctl reports an authenticated session"
+
+      - name: Authenticating again does not stop to ask
+        uses: ./
+        timeout-minutes: 5
+        with:
+          console-url: ${{ secrets.TEST_CONSOLE_URL }}
+          service-account: ${{ secrets.HYPERFLUID_SERVICE_ACCOUNT }}
+
+      - name: Drop the credentials from the runner
+        if: always()
+        shell: bash
+        run: hfctl auth logout || true
